@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>שעון המבצע · עין הלילה</title>
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{font-family:"Segoe UI","Open Sans",Arial,sans-serif;color:#f4efe3;background:radial-gradient(circle at 50% 30%,#3a1515 0,#150a0a 60%,#0a0505 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.2vh;text-align:center;overflow:hidden;transition:background .6s}
+body.warn{background:radial-gradient(circle at 50% 30%,#4a1a10 0,#1c0a06 60%,#0a0505 100%)}
+body.danger{background:radial-gradient(circle at 50% 30%,#6a1010 0,#240606 60%,#0a0303 100%);animation:pulse 1s infinite}
+body.done{background:#000}
+@keyframes pulse{50%{filter:brightness(1.35)}}
+.frame{position:fixed;inset:14px;border:4px double #8c2323;border-radius:10px;pointer-events:none}
+.org{color:#c9a85a;letter-spacing:.14em;font-weight:700;font-size:clamp(14px,2.6vw,28px)}
+h1{font-size:clamp(22px,4.4vw,52px);color:#fff}
+h1 span{color:#e04a4a}
+.emb{width:clamp(44px,8vh,90px)}
+#clock{font-family:"Courier New",monospace;font-weight:700;font-size:clamp(70px,min(24vw,30vh),420px);line-height:1;letter-spacing:.02em;direction:ltr;text-shadow:0 0 40px rgba(211,51,51,.45);font-variant-numeric:tabular-nums}
+body.danger #clock{color:#ff5a4a}
+#msg{min-height:2.4em;font-size:clamp(18px,3.4vw,40px);color:#c9a85a;font-weight:700;padding:0 4vw}
+.bar{width:min(80vw,900px);height:12px;background:#2a1111;border-radius:6px;overflow:hidden;border:1px solid #5a2222}
+#fill{height:100%;width:100%;background:linear-gradient(90deg,#c9a85a,#e04a4a);transform-origin:right;transition:transform 1s linear}
+.btns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:1vh}
+button{font:inherit;font-weight:700;font-size:clamp(15px,2.2vw,24px);padding:.7em 1.5em;border-radius:12px;border:2px solid #c9a85a;background:#2a1111;color:#f4efe3;cursor:pointer}
+button.go{background:#8c2323;border-color:#e04a4a}
+button:active{transform:scale(.97)}
+.small{opacity:.55;font-size:clamp(12px,1.6vw,16px)}
+body.run .btns.setup{display:none}
+@media (max-height:800px){.emb{display:none}.org{margin-top:2vh}}
+</style>
+</head>
+<body>
+<div class="frame"></div>
+<svg class="emb" viewBox="0 0 100 112"><path d="M50 4 L92 18 V54 C92 82 72 100 50 108 C28 100 8 82 8 54 V18 Z" fill="#2a1111" stroke="#7a1f1f" stroke-width="3"/><path d="M22 54 Q50 26 78 54 Q50 82 22 54 Z" fill="#f4efe3" stroke="#c9a85a" stroke-width="2"/><circle cx="50" cy="54" r="12" fill="#7a1f1f"/><circle cx="50" cy="54" r="5.5" fill="#1a0a0a"/><path d="M68 24 A14 14 0 1 0 82 38 A11 11 0 1 1 68 24 Z" fill="#c9a85a"/></svg>
+<div class="org">מטה המבצעים המיוחדים</div>
+<h1>מבצע <span>עין הלילה</span></h1>
+<div id="clock">60:00</div>
+<div class="bar"><div id="fill"></div></div>
+<div id="msg">מוכנים לתדרוך. הזמן יתחיל כשתלחצו.</div>
+<div class="btns">
+<button class="go" id="go">התחלת מבצע</button>
+<button id="reset">איפוס</button>
+</div>
+<div class="btns setup" id="setup">
+<button id="m-">−5 דק׳</button><button id="m+">+5 דק׳</button>
+</div>
+<div class="small">רווח = התחלה/עצירה · F = מסך מלא</div>
+<script>
+(function(){
+var p=new URLSearchParams(location.search);
+var TOTAL=(parseInt(p.get('m'),10)||60)*60;
+var left=TOTAL,timer=null,end=0,ac=null;
+var $=function(i){return document.getElementById(i)};
+var clock=$('clock'),msg=$('msg'),fill=$('fill'),go=$('go');
+var MS={0:'המבצע יצא לדרך. בהצלחה, יחידת החילוץ!',1800:'חצי מהזמן עבר.',1200:'20 דקות לסיום.',600:'10 דקות אחרונות!',300:'5 דקות. הזמן אוזל!',120:'שתי דקות! כל סוכן במקומו.',60:'דקה אחרונה!'};
+function fmt(s){s=Math.max(0,s);var m=Math.floor(s/60),r=s%60;return (m<10?'0':'')+m+':'+(r<10?'0':'')+r}
+function beep(f,d,v){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();var o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;o.type='square';g.gain.value=v||.15;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+function alarm(){var n=0;var i=setInterval(function(){beep(n%2?660:880,.35,.25);if(++n>9)clearInterval(i)},450)}
+function render(){
+ clock.textContent=fmt(left);
+ fill.style.transform='scaleX('+(left/TOTAL)+')';
+ document.body.classList.toggle('warn',left<=600&&left>300);
+ document.body.classList.toggle('danger',left<=300&&left>0);
+}
+function tick(){
+ var l=Math.max(0,Math.round((end-Date.now())/1000));
+ if(l!==left){
+  var elapsed=TOTAL-l;
+  left=l;render();
+  var key=(left in MS&&left!==TOTAL)?left:null;
+  if(key!==null){msg.textContent=MS[key];beep(key<=300?980:660,.25)}
+  if(left<=10&&left>0)beep(1100,.12,.2);
+  if(left===0){stop();document.body.classList.remove('danger');document.body.classList.add('done');msg.textContent='הזמן נגמר. המבצע הסתיים.';go.textContent='התחלה מחדש';alarm()}
+ }
+}
+function start(){
+ if(timer)return;
+ if(left===0)reset();
+ try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+ end=Date.now()+left*1000;timer=setInterval(tick,250);
+ document.body.classList.add('run');go.textContent='עצירה';
+ if(left===TOTAL)msg.textContent=MS[0];
+}
+function stop(){clearInterval(timer);timer=null;document.body.classList.remove('run');go.textContent='המשך'}
+function reset(){stop();left=TOTAL;document.body.classList.remove('done','warn','danger');render();msg.textContent='מוכנים לתדרוך. הזמן יתחיל כשתלחצו.';go.textContent='התחלת מבצע'}
+function adj(m){if(timer)return;TOTAL=Math.max(300,TOTAL+m*60);left=TOTAL;render()}
+go.onclick=function(){timer?stop():start()};
+$('reset').onclick=reset;
+$('m-').onclick=function(){adj(-5)};$('m+').onclick=function(){adj(5)};
+document.addEventListener('keydown',function(e){
+ if(e.code==='Space'){e.preventDefault();timer?stop():start()}
+ if(e.key==='f'||e.key==='F'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen()}
+});
+try{if(navigator.wakeLock)document.addEventListener('click',function(){navigator.wakeLock.request('screen').catch(function(){})},{once:true})}catch(e){}
+render();
+})();
+</script>
+</body>
+</html>
